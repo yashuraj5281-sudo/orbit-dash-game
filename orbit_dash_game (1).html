@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Orbit Dash — Cosmic Snack Run</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 15%,#26356f 0,#10152f 45%,#080b18 100%);font-family:system-ui,Segoe UI,sans-serif;color:#f5f7ff;overflow:hidden}
+  .wrap{width:min(94vw,560px);text-align:center}
+  h1{font-size:clamp(25px,6vw,38px);margin:8px 0 2px;letter-spacing:1px}
+  .sub{color:#b9c5ff;font-size:13px;margin:0 0 12px}
+  .hud{display:flex;justify-content:space-between;gap:8px;margin:0 0 8px;font-weight:800}
+  .pill{background:#20294e;border:1px solid #48558c;border-radius:999px;padding:7px 13px;min-width:90px}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;background:linear-gradient(#111a3b,#090e24);border:2px solid #5365a8;border-radius:18px;box-shadow:0 15px 50px #0008;touch-action:none}
+  .controls{display:flex;justify-content:center;gap:12px;margin:10px 0}
+  button{border:0;border-radius:14px;padding:11px 18px;background:#ffca58;color:#251a3b;font-weight:900;font-size:15px;box-shadow:0 4px 0 #b67828;cursor:pointer}
+  button:active{transform:translateY(2px);box-shadow:0 2px 0 #b67828}
+  .hint{font-size:12px;color:#bac5f4;margin:7px 0}
+  #overlay{position:relative;margin-top:-290px;height:0;pointer-events:none}
+  #message{display:inline-block;max-width:85%;padding:13px 18px;border-radius:16px;background:#101936eF;border:1px solid #7b8bd0;font-weight:800;line-height:1.45}
+  .hide{visibility:hidden}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌌 ORBIT DASH</h1>
+  <p class="sub">Cosmic Snack Run — grab the stardrops, dodge the space rocks!</p>
+  <div class="hud"><div class="pill">⭐ <span id="score">0</span></div><div class="pill">❤️ <span id="lives">3</span></div><div class="pill">🏆 <span id="best">0</span></div></div>
+  <canvas id="game" width="480" height="600" aria-label="Orbit Dash game"></canvas>
+  <div id="overlay"><div id="message">Ready, space explorer?<br>Press Start or tap the screen!</div></div>
+  <div class="controls"><button id="start">▶ Start game</button><button id="left">◀</button><button id="right">▶</button></div>
+  <p class="hint">Move: ← → / A D / touch buttons. On phones, drag your ship. Collect ⭐ and avoid 🪨!</p>
+</div>
+<script>
+(()=>{
+ const c=document.getElementById('game'),ctx=c.getContext('2d');
+ const $=id=>document.getElementById(id);
+ let player,items,score,lives,best,playing,frame,keys={},spawn,flash;
+ best=Number(localStorage.getItem('orbitDashBest')||0); $('best').textContent=best;
+ const W=c.width,H=c.height;
+ function reset(){player={x:W/2,y:H-75,r:17};items=[];score=0;lives=3;frame=0;spawn=0;flash=0;playing=true;hud();$('message').classList.add('hide');$('start').textContent='↻ Restart'}
+ function hud(){$('score').textContent=score;$('lives').textContent=lives;$('best').textContent=best}
+ function end(){playing=false;$('message').innerHTML=`Game over!<br>Score: ${score} ⭐<br>${score>=best?'New personal best! 🌟':'One more cosmic run?'}`;$('message').classList.remove('hide');$('start').textContent='↻ Play again'}
+ function addItem(){let star=Math.random()<.68;items.push({x:25+Math.random()*(W-50),y:-25,r:star?12:17,star,vy:2.4+Math.random()*1.7+Math.min(score/180,2)})}
+ function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+ function drawShip(){ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#6de4ff';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(17,17);ctx.lineTo(0,10);ctx.lineTo(-17,17);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-2,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ff9f68';ctx.beginPath();ctx.moveTo(-7,16);ctx.lineTo(0,29+Math.random()*7);ctx.lineTo(7,16);ctx.fill();ctx.restore()}
+ function drawBackground(){ctx.clearRect(0,0,W,H);for(let i=0;i<55;i++){let x=(i*83)%W,y=(i*137+frame*.35)%H;circle(x,y,((i%3)+1)*.55,'#dbe5ff88')} }
+ function draw(){drawBackground();items.forEach(o=>{if(o.star){ctx.font='25px serif';ctx.textAlign='center';ctx.fillText('⭐',o.x,o.y+8)}else{circle(o.x,o.y,o.r,'#8b91a9');circle(o.x-5,o.y-5,4,'#626b85');circle(o.x+6,o.y+4,3,'#626b85')}});drawShip();if(flash>0){ctx.fillStyle=`rgba(255,90,120,${flash/18})`;ctx.fillRect(0,0,W,H);flash--}}
+ function tick(){if(!playing)return;frame++;let speed=5.4;if(keys.left)player.x-=speed;if(keys.right)player.x+=speed;player.x=Math.max(20,Math.min(W-20,player.x));spawn++;if(spawn>Math.max(22,48-score*.12)){addItem();spawn=0}
+ for(let i=items.length-1;i>=0;i--){let o=items[i];o.y+=o.vy;if(Math.hypot(o.x-player.x,o.y-player.y)<o.r+13){if(o.star){score+=10}else{lives--;flash=18}items.splice(i,1);hud();if(lives<=0){if(score>best){best=score;localStorage.setItem('orbitDashBest',best)}hud();end();break}}else if(o.y>H+30)items.splice(i,1)}
+ draw();if(playing)requestAnimationFrame(tick)}
+ function start(){reset();draw();requestAnimationFrame(tick)}
+ $('start').addEventListener('click',start);
+ window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key===' '&&!playing)start()});
+ window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=false;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=false});
+ const bind=(id,dir)=>{let b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[dir]=false))};bind('left','left');bind('right','right');
+ let dragging=false;
+ c.addEventListener('pointerdown',e=>{if(!playing){start();return}dragging=true;move(e)});
+ c.addEventListener('pointermove',e=>{if(dragging&&playing)move(e)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>c.addEventListener(ev,()=>dragging=false));
+ function move(e){let r=c.getBoundingClientRect();player.x=Math.max(20,Math.min(W-20,(e.clientX-r.left)/r.width*W))}
+ draw();
+})();
+</script>
+</body>
+</html>
